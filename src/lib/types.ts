@@ -46,14 +46,6 @@ export const PUBLICATION_STATUSES = [
 ] as const;
 export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number];
 
-export const APPROVAL_STATUSES = [
-  "not_submitted",
-  "pending_review",
-  "approved",
-  "changes_requested",
-] as const;
-export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
-
 export const ASSET_TYPES = [
   "design",
   "image",
@@ -110,10 +102,6 @@ export interface ContentPost {
   priority: Priority;
   reference_url: string | null;
   internal_notes: string | null;
-  // Approval lifecycle (PRD 4.4). Stored directly so the review state is
-  // unambiguous and can gate "ready to publish".
-  approval_status: ApprovalStatus;
-  approval_note: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;

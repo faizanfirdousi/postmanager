@@ -16,7 +16,7 @@ export function Avatar({
   return (
     <div
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 font-semibold text-white",
+        "inline-flex shrink-0 select-none items-center justify-center rounded-full bg-foreground font-semibold text-background",
         sizeClasses[size],
         className,
       )}

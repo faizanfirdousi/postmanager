@@ -1,24 +1,49 @@
-import { CalendarClock, CircleCheck } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { PostRow } from "@/components/app/post-row";
 import { TaskItem } from "@/components/app/task-item";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { EmptyState, PageHeader } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/feedback";
 import { getDashboardData } from "@/lib/data/dashboard";
 import { listMembers } from "@/lib/data/members";
 import { canAssignTasks, canUpdateTask } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { isTaskOverdue } from "@/lib/status";
-import { formatDayMonth, formatRelative, todayISO } from "@/lib/utils";
+import { cn, formatDayMonth, formatRelative, todayISO } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
+
+function HeroStat({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex h-24 w-24 flex-col justify-between rounded-lg p-3 sm:h-28 sm:w-28",
+        className,
+      )}
+    >
+      <span className="text-3xl font-extrabold leading-none">{value}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+        {label}
+      </span>
+    </div>
+  );
+}
 
 export default async function DashboardPage() {
   const user = await requireUser();
   const today = todayISO();
-  const data = getDashboardData(user, today);
-  const members = listMembers(user.organization_id).map((m) => m.profile);
+  const data = await getDashboardData(user, today);
+  const members = (await listMembers(user.organization_id)).map((m) => m.profile);
   const canAssign = canAssignTasks(user.role);
 
   const attention = [
@@ -30,11 +55,6 @@ export default async function DashboardPage() {
     {
       label: "Blocked",
       value: data.attention.blockedTasks.length,
-      href: "/posts",
-    },
-    {
-      label: "Awaiting approval",
-      value: data.attention.awaitingApproval.length,
       href: "/posts",
     },
     {
@@ -53,13 +73,58 @@ export default async function DashboardPage() {
   const allPosts = [...data.allPosts].sort((a, b) =>
     a.post.scheduled_date.localeCompare(b.post.scheduled_date),
   );
+  const inProduction = allPosts.filter(
+    (p) => p.status === "not_started" || p.status === "in_production",
+  ).length;
+  const ready = allPosts.filter(
+    (p) => p.status === "ready_for_publishing" || p.status === "partially_published",
+  ).length;
+  const published = allPosts.filter(
+    (p) => p.status === "fully_published",
+  ).length;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={`Hi, ${user.full_name.split(" ")[0]}`}
-        description={`${formatDayMonth(today)} · ${user.organization_name}`}
-      />
+      <section className="overflow-hidden rounded-lg bg-hero p-6 text-foreground sm:p-8">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-4">
+            <p className="text-sm font-medium text-foreground/60">
+              Hi, {user.full_name.split(" ")[0]}! · {formatDayMonth(today)}
+            </p>
+            <h1 className="max-w-xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
+              {todaysPosts.length === 0
+                ? "Nothing going out today"
+                : `${todaysPosts.length} ${
+                    todaysPosts.length === 1 ? "post" : "posts"
+                  } going out today`}
+            </h1>
+            <Link href="/calendar">
+              <Button variant="accent" size="lg" className="gap-2">
+                View calendar
+                <ArrowUpRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-3 gap-3">
+            <HeroStat
+              label="In production"
+              value={inProduction}
+              className="bg-accent text-accent-foreground"
+            />
+            <HeroStat
+              label="Ready"
+              value={ready}
+              className="bg-grape text-white"
+            />
+            <HeroStat
+              label="Published"
+              value={published}
+              className="bg-foreground text-background"
+            />
+          </div>
+        </div>
+      </section>
 
       {attention.length > 0 ? (
         <div className="flex flex-wrap gap-2">
@@ -67,10 +132,10 @@ export default async function DashboardPage() {
             <Link
               key={item.label}
               href={item.href}
-              className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium transition-colors hover:bg-muted"
+              className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-semibold transition-colors hover:bg-muted"
             >
               <span className="text-muted-foreground">{item.label}</span>
-              <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold">
+              <span className="rounded-full bg-muted px-1.5 text-[11px] font-bold">
                 {item.value}
               </span>
             </Link>
@@ -80,7 +145,7 @@ export default async function DashboardPage() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Today&apos;s posts</h2>
+          <h2 className="text-base font-bold">Today&apos;s posts</h2>
           <Link href="/calendar" className="text-xs text-primary hover:underline">
             Calendar
           </Link>
@@ -102,7 +167,7 @@ export default async function DashboardPage() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">All posts</h2>
+          <h2 className="text-base font-bold">All posts</h2>
           <Link href="/posts" className="text-xs text-primary hover:underline">
             All posts
           </Link>
@@ -125,7 +190,7 @@ export default async function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">My tasks</h2>
+            <h2 className="text-base font-bold">My tasks</h2>
             <Link
               href="/my-tasks"
               className="text-xs text-primary hover:underline"
@@ -158,7 +223,7 @@ export default async function DashboardPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold">Recent activity</h2>
+          <h2 className="text-base font-bold">Recent activity</h2>
           <Card>
             <CardContent className="space-y-3 pt-5">
               {data.recentActivity.length === 0 ? (

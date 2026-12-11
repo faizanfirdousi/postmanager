@@ -73,10 +73,10 @@ export function ActionForm({
           {submitLabel}
         </Button>
         {state && !state.ok ? (
-          <span className="text-xs text-red-600">{state.error}</span>
+          <span className="text-xs text-[#d94f3d]">{state.error}</span>
         ) : null}
         {state?.ok ? (
-          <span className="text-xs text-emerald-600">
+          <span className="text-xs text-[#3fa45b]">
             {state.message ?? successMessage ?? "Saved."}
           </span>
         ) : null}

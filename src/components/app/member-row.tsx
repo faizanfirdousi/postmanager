@@ -29,7 +29,7 @@ export function MemberRow({
   const [activeState, activeAction] = useActionState(setMemberActiveAction, null);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
         <Avatar name={profile.full_name} />
         <div className="min-w-0">
@@ -52,10 +52,10 @@ export function MemberRow({
 
       <div className="flex flex-wrap items-center gap-3">
         {roleState && !roleState.ok ? (
-          <span className="text-xs text-red-600">{roleState.error}</span>
+          <span className="text-xs text-[#d94f3d]">{roleState.error}</span>
         ) : null}
         {activeState && !activeState.ok ? (
-          <span className="text-xs text-red-600">{activeState.error}</span>
+          <span className="text-xs text-[#d94f3d]">{activeState.error}</span>
         ) : null}
 
         {isAdmin ? (

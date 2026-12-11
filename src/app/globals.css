@@ -1,21 +1,26 @@
 @import "tailwindcss";
 
-/* Post Manager design tokens — clean, neutral, developer-community palette. */
+/* Post Manager design tokens — warm editorial palette (cream canvas, ink text,
+   amber highlight, a single vivid grape accent used sparingly). */
 
 @theme {
-  --color-background: #f6f7f9;
-  --color-card: #ffffff;
-  --color-foreground: #18181b;
-  --color-muted: #f1f2f4;
-  --color-muted-foreground: #6b7280;
-  --color-border: #e5e7eb;
-  --color-input: #d8dbe0;
-  --color-ring: #6366f1;
-  --color-primary: #4f46e5;
-  --color-primary-foreground: #ffffff;
-  --color-sidebar: #ffffff;
+  --color-background: #f4efe4;
+  --color-card: #fcfaf4;
+  --color-foreground: #17150e;
+  --color-muted: #efe9db;
+  --color-muted-foreground: #7f7867;
+  --color-border: #e4ddcd;
+  --color-input: #d7cfbd;
+  --color-ring: #6d4aff;
+  --color-primary: #17150e;
+  --color-primary-foreground: #f8f5ee;
+  --color-accent: #ffc53d;
+  --color-accent-foreground: #17150e;
+  --color-grape: #6d4aff;
+  --color-hero: #d9d4c5;
+  --color-sidebar: #fbf8f0;
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -35,18 +40,22 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
 /* Subtle, consistent scrollbars for a polished dashboard feel. */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
+  background: #d5ccb8;
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #b8b8be;
+  background: #c0b6a0;
   background-clip: content-box;
 }

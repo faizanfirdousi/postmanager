@@ -38,7 +38,7 @@ export async function createMemberAction(
   }
 
   try {
-    createMember(user, parsed.data);
+    await createMember(user, parsed.data);
   } catch (err) {
     return actionError(errorMessage(err, "Could not add the member."));
   }
@@ -59,7 +59,7 @@ export async function updateMemberRoleAction(
   }
 
   try {
-    updateMemberRole(user, userId, role);
+    await updateMemberRole(user, userId, role);
   } catch (err) {
     return actionError(errorMessage(err, "Could not change the role."));
   }
@@ -78,7 +78,7 @@ export async function setMemberActiveAction(
   if (!userId) return actionError("Invalid member.");
 
   try {
-    setMemberActive(user, userId, active);
+    await setMemberActive(user, userId, active);
   } catch (err) {
     return actionError(errorMessage(err, "Could not update member access."));
   }

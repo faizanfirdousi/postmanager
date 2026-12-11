@@ -56,7 +56,7 @@ export default async function PostsPage({ searchParams }: PageProps<"/posts">) {
   const priority = typeof params.priority === "string" ? params.priority : "";
   const sort = typeof params.sort === "string" ? params.sort : "date_asc";
 
-  let entries = listPosts(user.organization_id, { includeArchived: archived });
+  let entries = await listPosts(user.organization_id, { includeArchived: archived });
 
   if (q) {
     entries = entries.filter((e) => e.post.title.toLowerCase().includes(q));

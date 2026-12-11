@@ -22,11 +22,11 @@ export const metadata = { title: "Content Calendar" };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const DOT: Record<AggregatedStatus, string> = {
-  not_started: "bg-zinc-400",
-  in_production: "bg-indigo-500",
-  ready_for_publishing: "bg-blue-500",
-  partially_published: "bg-violet-500",
-  fully_published: "bg-emerald-500",
+  not_started: "bg-[#c9c1ad]",
+  in_production: "bg-primary",
+  ready_for_publishing: "bg-[#4e7fd6]",
+  partially_published: "bg-[#8b5cf6]",
+  fully_published: "bg-[#3fa45b]",
 };
 
 function weekdayIndex(dateISO: string): number {
@@ -106,7 +106,7 @@ export default async function CalendarPage({
     }).format(new Date(`${anchor.slice(0, 7)}-01T12:00:00Z`));
   }
 
-  let entries = postsInRange(user.organization_id, from, to);
+  let entries = await postsInRange(user.organization_id, from, to);
   if (platform) {
     entries = entries.filter((e) =>
       e.publications.some((p) => p.platform === platform),
@@ -208,7 +208,7 @@ export default async function CalendarPage({
               <Link
                 key={entry.post.id}
                 href={`/posts/${entry.post.id}`}
-                className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-sm hover:bg-muted/40"
+                className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3.5 hover:bg-muted/50"
               >
                 <span className="flex items-center gap-2.5">
                   <span

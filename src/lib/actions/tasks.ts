@@ -34,7 +34,7 @@ export async function updateTaskStatusAction(
   }
 
   try {
-    updateTaskStatus(user, taskId, status, { reason });
+    await updateTaskStatus(user, taskId, status, { reason });
   } catch (err) {
     return actionError(errorMessage(err, "Could not update the task."));
   }
@@ -55,7 +55,7 @@ export async function assignTaskAction(
   if (!taskId) return actionError("Invalid task assignment.");
 
   try {
-    assignTask(user, taskId, assigneeId);
+    await assignTask(user, taskId, assigneeId);
   } catch (err) {
     return actionError(errorMessage(err, "Could not assign the task."));
   }

@@ -16,7 +16,7 @@ export function PostRow({ entry }: { entry: PostWithRelations }) {
   return (
     <Link
       href={`/posts/${post.id}`}
-      className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-[var(--color-ring)] hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-lg border bg-card p-3.5 transition-colors hover:border-[var(--color-input)] hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">

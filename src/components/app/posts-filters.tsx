@@ -49,7 +49,7 @@ export function PostsFilters() {
     params.get("archived");
 
   return (
-    <div className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
+    <div className="space-y-2 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-end gap-2">
         <form
           className="flex min-w-[200px] flex-1 items-center gap-2"

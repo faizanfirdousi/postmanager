@@ -1,35 +1,86 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/constants";
+import {
+  getSupabaseAnonKey,
+  getSupabaseUrl,
+  isMockMode,
+  isSupabaseConfigured,
+} from "@/lib/supabase/env";
 
-// Next 16 renamed `middleware` to `proxy`. This performs an optimistic
-// "is there a session cookie?" check and redirects accordingly. It is NOT the
-// authorization boundary — every protected route independently validates the
-// session via `requireUser()` (see src/lib/session.ts), which is where the real
-// gate lives.
-//
-// We deliberately read the cookie only (no data-store access) so the proxy
-// stays fast and free of server-only imports.
+const PUBLIC_PATHS = new Set(["/login", "/auth/callback"]);
 
-const PUBLIC_PATHS = new Set(["/login"]);
-
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
 
-  if (pathname === "/login") {
-    if (hasSession) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (isSupabaseConfigured()) {
+    let response = NextResponse.next({ request });
+
+    const supabase = createServerClient(
+      getSupabaseUrl(),
+      getSupabaseAnonKey(),
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            for (const { name, value } of cookiesToSet) {
+              request.cookies.set(name, value);
+            }
+            response = NextResponse.next({ request });
+            for (const { name, value, options } of cookiesToSet) {
+              response.cookies.set(name, value, options);
+            }
+          },
+        },
+      },
+    );
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (pathname === "/login") {
+      if (user) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      }
+      return response;
     }
+
+    if (!user && !PUBLIC_PATHS.has(pathname)) {
+      const loginUrl = new URL("/login", request.url);
+      if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
+    return response;
+  }
+
+  if (isMockMode()) {
+    const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
+
+    if (pathname === "/login") {
+      if (hasSession) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      }
+      return NextResponse.next();
+    }
+
+    if (!hasSession && !PUBLIC_PATHS.has(pathname)) {
+      const loginUrl = new URL("/login", request.url);
+      if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
     return NextResponse.next();
   }
 
-  if (!hasSession && !PUBLIC_PATHS.has(pathname)) {
-    const loginUrl = new URL("/login", request.url);
-    if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+  // Production without Supabase configuration: fail closed to /login
+  if (!PUBLIC_PATHS.has(pathname)) {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
-
   return NextResponse.next();
 }
 

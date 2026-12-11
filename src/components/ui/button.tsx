@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 
 export type ButtonVariant =
   | "primary"
+  | "accent"
   | "secondary"
   | "outline"
   | "ghost"
@@ -10,15 +11,16 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap";
+  "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-background)] disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap";
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground hover:brightness-95",
-  secondary: "bg-muted text-foreground hover:bg-[#e7e8eb]",
+  primary: "bg-primary text-primary-foreground hover:bg-[#2b2721]",
+  accent: "bg-accent text-accent-foreground hover:brightness-95",
+  secondary: "bg-muted text-foreground hover:bg-[#e6dfcf]",
   outline:
-    "border border-[var(--color-input)] bg-card text-foreground hover:bg-muted",
+    "border border-[var(--color-input)] bg-transparent text-foreground hover:bg-muted",
   ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  danger: "bg-[#d94f3d] text-white hover:bg-[#c34434]",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

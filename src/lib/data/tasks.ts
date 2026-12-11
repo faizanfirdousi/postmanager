@@ -1,15 +1,22 @@
-import { getDb, mutate } from "../store";
-import { isTaskOverdue } from "../status";
 import { canAssignTasks, canUpdateTask } from "../permissions";
+import { isTaskOverdue } from "../status";
+import { getDb, mutate } from "../store";
+import { isMockMode, isSupabaseConfigured } from "../supabase/env";
+import { createSupabaseServerClient } from "../supabase/server";
 import type {
   ContentPost,
-  Profile,
   PostTask,
+  Profile,
   SessionUser,
   TaskStatus,
 } from "../types";
-import { appendActivity } from "./activity";
-import { isMember, profileMap } from "./shared";
+import { appendActivity, insertSupabaseActivity } from "./activity";
+import {
+  fetchOrgProfileMap,
+  isMember,
+  isSupabaseActiveMember,
+  profileMap,
+} from "./shared";
 
 export interface TaskWithContext extends PostTask {
   post?: ContentPost;
@@ -26,10 +33,33 @@ export function compareTasksForWork(a: PostTask, b: PostTask): number {
   return aDue - bDue;
 }
 
-export function listTasksForUser(
+export async function listTasksForUser(
   orgId: string,
   userId: string,
-): TaskWithContext[] {
+): Promise<TaskWithContext[]> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const [{ data: rows, error }, profiles] = await Promise.all([
+      supabase
+        .from("post_tasks")
+        .select("*, content_posts!inner(*)")
+        .eq("assigned_to", userId)
+        .eq("content_posts.organization_id", orgId)
+        .is("content_posts.archived_at", null),
+      fetchOrgProfileMap(supabase, orgId),
+    ]);
+    if (error) throw new Error(error.message);
+
+    return ((rows ?? []) as (PostTask & { content_posts: ContentPost })[])
+      .map(({ content_posts, ...task }) => ({
+        ...task,
+        post: content_posts,
+        assignee: task.assigned_to ? profiles.get(task.assigned_to) : undefined,
+      }))
+      .sort(compareTasksForWork);
+  }
+
+  if (!isMockMode()) return [];
   const db = getDb();
   const posts = new Map(
     db.content_posts
@@ -47,21 +77,98 @@ export function listTasksForUser(
     .sort(compareTasksForWork);
 }
 
-export function listTasksForPost(postId: string): PostTask[] {
+export async function listTasksForPost(postId: string): Promise<PostTask[]> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("post_tasks")
+      .select("*")
+      .eq("post_id", postId);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as PostTask[];
+  }
+
+  if (!isMockMode()) return [];
   const db = getDb();
   return db.post_tasks.filter((t) => t.post_id === postId);
 }
 
-export function getTask(id: string): PostTask | null {
+export async function getTask(id: string): Promise<PostTask | null> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("post_tasks")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data as PostTask | null) ?? null;
+  }
+
+  if (!isMockMode()) return null;
   return getDb().post_tasks.find((t) => t.id === id) ?? null;
 }
 
-export function updateTaskStatus(
+export async function updateTaskStatus(
   actor: SessionUser,
   taskId: string,
   status: TaskStatus,
   opts: { reason?: string | null } = {},
-): void {
+): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: task, error: fetchError } = await supabase
+      .from("post_tasks")
+      .select("*")
+      .eq("id", taskId)
+      .maybeSingle();
+    if (fetchError) throw new Error(fetchError.message);
+    if (!task) throw new Error("Task not found");
+
+    const typed = task as PostTask;
+    if (!canUpdateTask(actor, typed)) {
+      throw new Error("You are not allowed to update this task.");
+    }
+    if (status === "blocked" && !(opts.reason && opts.reason.trim())) {
+      throw new Error("A reason is required when marking a task as blocked.");
+    }
+
+    const now = new Date().toISOString();
+    const blockedReason = status === "blocked" ? opts.reason!.trim() : null;
+    const { error: updateError } = await supabase
+      .from("post_tasks")
+      .update({
+        status,
+        blocked_reason: blockedReason,
+        completed_at: status === "completed" ? now : null,
+        completed_by: status === "completed" ? actor.id : null,
+      })
+      .eq("id", taskId);
+    if (updateError) throw new Error(updateError.message);
+
+    await insertSupabaseActivity(supabase, {
+      organization_id: actor.organization_id,
+      post_id: typed.post_id,
+      actor_id: actor.id,
+      action:
+        status === "blocked"
+          ? "task.blocked"
+          : status === "completed"
+            ? "task.completed"
+            : "task.status_changed",
+      entity_type: "post_task",
+      entity_id: typed.id,
+      metadata: {
+        task_type: typed.task_type,
+        status,
+        reason: blockedReason,
+      },
+    });
+    return;
+  }
+
+  if (!isMockMode()) throw new Error("Database is not configured.");
+
   mutate((db) => {
     const task = db.post_tasks.find((t) => t.id === taskId);
     if (!task) throw new Error("Task not found");
@@ -106,17 +213,57 @@ export function updateTaskStatus(
   });
 }
 
-export function assignTask(
+export async function assignTask(
   actor: SessionUser,
   taskId: string,
   assigneeId: string | null,
-): void {
+): Promise<void> {
+  if (!canAssignTasks(actor.role)) {
+    throw new Error("You are not allowed to assign tasks.");
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: task, error: fetchError } = await supabase
+      .from("post_tasks")
+      .select("*")
+      .eq("id", taskId)
+      .maybeSingle();
+    if (fetchError) throw new Error(fetchError.message);
+    if (!task) throw new Error("Task not found");
+
+    if (
+      assigneeId &&
+      !(await isSupabaseActiveMember(supabase, actor.organization_id, assigneeId))
+    ) {
+      throw new Error("Selected member is not part of this workspace.");
+    }
+
+    const typed = task as PostTask;
+    const previous = typed.assigned_to;
+    const { error: updateError } = await supabase
+      .from("post_tasks")
+      .update({ assigned_to: assigneeId })
+      .eq("id", taskId);
+    if (updateError) throw new Error(updateError.message);
+
+    await insertSupabaseActivity(supabase, {
+      organization_id: actor.organization_id,
+      post_id: typed.post_id,
+      actor_id: actor.id,
+      action: previous ? "task.reassigned" : "task.assigned",
+      entity_type: "post_task",
+      entity_id: typed.id,
+      metadata: { task_type: typed.task_type, from: previous, to: assigneeId },
+    });
+    return;
+  }
+
+  if (!isMockMode()) throw new Error("Database is not configured.");
+
   mutate((db) => {
     const task = db.post_tasks.find((t) => t.id === taskId);
     if (!task) throw new Error("Task not found");
-    if (!canAssignTasks(actor.role)) {
-      throw new Error("You are not allowed to assign tasks.");
-    }
     if (assigneeId && !isMember(db, actor.organization_id, assigneeId)) {
       throw new Error("Selected member is not part of this workspace.");
     }

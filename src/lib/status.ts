@@ -14,18 +14,14 @@ export function taskOfType(
   return tasks.find((t) => t.task_type === type);
 }
 
-/** A post is publishable only when design + caption are complete and approved. */
+/** A post is publishable once its design and caption tasks are complete. */
 export function isReadyToPublish(
   post: ContentPost,
   tasks: PostTask[],
 ): boolean {
   const design = taskOfType(tasks, "design");
   const caption = taskOfType(tasks, "caption");
-  return (
-    design?.status === "completed" &&
-    caption?.status === "completed" &&
-    post.approval_status === "approved"
-  );
+  return design?.status === "completed" && caption?.status === "completed";
 }
 
 export function allPlatformsPublished(pubs: PlatformPublication[]): boolean {
@@ -48,8 +44,7 @@ export function computePostStatus(
 
   const hasActivity =
     tasks.some((t) => t.status !== "not_started") ||
-    pubs.some((p) => p.status !== "not_ready") ||
-    post.approval_status !== "not_submitted";
+    pubs.some((p) => p.status !== "not_ready");
 
   return hasActivity ? "in_production" : "not_started";
 }
@@ -76,16 +71,4 @@ export function isPostOverdue(
 
 export function isPostDueToday(post: ContentPost, today = todayISO()): boolean {
   return post.scheduled_date === today;
-}
-
-/** Human-readable summary of the post's production readiness. */
-export function readinessSummary(
-  post: ContentPost,
-  tasks: PostTask[],
-): { designDone: boolean; captionDone: boolean; approved: boolean } {
-  return {
-    designDone: taskOfType(tasks, "design")?.status === "completed",
-    captionDone: taskOfType(tasks, "caption")?.status === "completed",
-    approved: post.approval_status === "approved",
-  };
 }

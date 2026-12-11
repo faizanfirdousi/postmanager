@@ -42,7 +42,7 @@ export async function updatePublicationAction(
   }
 
   try {
-    updatePublication(user, pubId, { status, url, notes });
+    await updatePublication(user, pubId, { status, url, notes });
   } catch (err) {
     return actionError(errorMessage(err, "Could not update publishing status."));
   }
@@ -63,7 +63,7 @@ export async function assignPublisherAction(
   if (!pubId) return actionError("Invalid publishing assignment.");
 
   try {
-    assignPublisher(user, pubId, assigneeId);
+    await assignPublisher(user, pubId, assigneeId);
   } catch (err) {
     return actionError(errorMessage(err, "Could not update the assignment."));
   }

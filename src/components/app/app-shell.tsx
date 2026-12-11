@@ -14,14 +14,11 @@ import { cn } from "@/lib/utils";
 
 function Brand() {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2 px-2 py-1">
-      <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+    <Link href="/dashboard" className="flex items-center gap-2.5 px-2 py-1">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-foreground text-background">
         <Sparkles className="h-4 w-4" />
       </span>
-      <span className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold">{APP_NAME}</span>
-        <span className="text-xs text-muted-foreground">Internal workspace</span>
-      </span>
+      <span className="text-lg font-extrabold tracking-tight">{APP_NAME}</span>
     </Link>
   );
 }
@@ -34,35 +31,35 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   return (
-    <div className="flex h-full flex-col gap-4 p-3">
+    <div className="flex h-full flex-col gap-6 p-4">
       <Brand />
-      <div className="px-1">
+      <div>
         <SidebarNav role={user.role} onNavigate={onNavigate} />
       </div>
-      <div className="mt-auto rounded-xl border bg-muted/40 p-3">
-        <div className="flex items-center gap-2">
+      <div className="mt-auto rounded-lg bg-accent p-3.5 text-accent-foreground">
+        <div className="flex items-center gap-2.5">
           <Avatar name={user.full_name} />
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium">
+            <span className="truncate text-sm font-bold">
               {user.full_name}
             </span>
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="truncate text-xs text-accent-foreground/70">
               {user.organization_name}
             </span>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <Badge tone={ROLE_TONES[user.role]}>{ROLE_LABELS[user.role]}</Badge>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className="rounded-md bg-black/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
+            {ROLE_LABELS[user.role]}
+          </span>
           <form action={logoutAction}>
-            <Button
+            <button
               type="submit"
-              variant="ghost"
-              size="sm"
-              className="gap-1.5"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold transition-colors hover:bg-black/10"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
-            </Button>
+            </button>
           </form>
         </div>
       </div>
@@ -168,7 +165,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
+                className="rounded-md p-2 text-muted-foreground hover:bg-muted"
                 aria-label="Close navigation"
               >
                 <X className="h-4 w-4" />

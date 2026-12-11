@@ -37,15 +37,17 @@ function group(tasks: TaskWithContext[]) {
 
 export default async function MyTasksPage() {
   const user = await requireUser();
-  const members = listMembers(user.organization_id).map((m) => m.profile);
+  const [memberRecords, rawTasks] = await Promise.all([
+    listMembers(user.organization_id),
+    listTasksForUser(user.organization_id, user.id),
+  ]);
+  const members = memberRecords.map((m) => m.profile);
   const canAssign = canAssignTasks(user.role);
-  const tasks = listTasksForUser(user.organization_id, user.id).sort(
-    compareTasksForWork,
-  );
+  const tasks = rawTasks.sort(compareTasksForWork);
   const { overdue, dueToday, upcoming, completed } = group(tasks);
 
   const sections: { title: string; items: TaskWithContext[]; tone?: string }[] = [
-    { title: "Overdue", items: overdue, tone: "text-red-600" },
+    { title: "Overdue", items: overdue, tone: "text-[#d94f3d]" },
     { title: "Due today", items: dueToday },
     { title: "Upcoming", items: upcoming },
     { title: "Completed", items: completed },
@@ -102,7 +104,7 @@ export default async function MyTasksPage() {
 
       {completed.length === 0 && overdue.length === 0 && total > 0 ? (
         <p className="text-xs text-muted-foreground">
-          <CircleCheck className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />
+          <CircleCheck className="mr-1 inline h-3.5 w-3.5 text-[#3fa45b]" />
           Nothing overdue.
         </p>
       ) : null}

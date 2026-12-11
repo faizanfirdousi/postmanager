@@ -17,11 +17,11 @@ export default async function EditPostPage({
   if (!canEditPost(user.role)) redirect("/posts");
 
   const { id } = await params;
-  const entry = getPost(id);
+  const entry = await getPost(id);
   if (!entry) redirect("/posts");
   const { post, tasks, publications } = entry;
 
-  const members = listMembers(user.organization_id).map((m) => m.profile);
+  const members = (await listMembers(user.organization_id)).map((m) => m.profile);
   const taskOwner = (type: string) =>
     tasks.find((t) => t.task_type === type)?.assigned_to ?? "";
   const publisher = (platform: string) =>

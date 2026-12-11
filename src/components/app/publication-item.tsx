@@ -39,6 +39,7 @@ export function PublicationItem({
 }) {
   const [status, setStatus] = useState<PublicationStatus>(pub.status);
   const [serverStatus, setServerStatus] = useState<PublicationStatus>(pub.status);
+  const [editing, setEditing] = useState(pub.status !== "published");
   const [state, formAction] = useActionState(updatePublicationAction, null);
   const [assignState, assignAction] = useActionState(
     assignPublisherAction,
@@ -50,6 +51,13 @@ export function PublicationItem({
   if (pub.status !== serverStatus) {
     setServerStatus(pub.status);
     setStatus(pub.status);
+    setEditing(pub.status !== "published");
+  }
+
+  // Collapse the inline editor once a save succeeds (keeps already-published
+  // rows short instead of leaving a tall, empty form).
+  if (state?.ok && editing) {
+    setEditing(false);
   }
 
   function handleStatusChange(value: string) {
@@ -63,7 +71,7 @@ export function PublicationItem({
   const needsUrl = status === "published";
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-3.5 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold">
@@ -88,7 +96,7 @@ export function PublicationItem({
             {assignee?.full_name ?? "Unassigned"}
           </span>
           {pub.published_at ? (
-            <span className="inline-flex items-center gap-1 text-emerald-700">
+            <span className="inline-flex items-center gap-1 text-[#2f7a45]">
               <Check className="h-3.5 w-3.5" />
               Published {formatDateTime(pub.published_at)}
             </span>
@@ -100,57 +108,67 @@ export function PublicationItem({
           </p>
         ) : null}
         {state && !state.ok ? (
-          <p className="text-xs text-red-600">{state.error}</p>
+          <p className="text-xs text-[#d94f3d]">{state.error}</p>
         ) : null}
         {assignState && !assignState.ok ? (
-          <p className="text-xs text-red-600">{assignState.error}</p>
+          <p className="text-xs text-[#d94f3d]">{assignState.error}</p>
         ) : null}
       </div>
 
       {canUpdate || canAssign ? (
-        <div className="flex shrink-0 flex-col gap-2 sm:w-60">
+        <div className="flex shrink-0 flex-col gap-2 sm:w-56">
           {canUpdate ? (
-            <form ref={formRef} action={formAction} className="space-y-2">
-              <input type="hidden" name="pubId" value={pub.id} />
-              <input type="hidden" name="postId" value={post.id} />
-              <label className="text-xs font-medium text-muted-foreground">
-                Publishing status
-              </label>
-              <Select
-                name="status"
-                value={status}
-                onChange={(e) => handleStatusChange(e.target.value)}
+            editing ? (
+              <form ref={formRef} action={formAction} className="space-y-2">
+                <input type="hidden" name="pubId" value={pub.id} />
+                <input type="hidden" name="postId" value={post.id} />
+                <label className="text-xs font-medium text-muted-foreground">
+                  Publishing status
+                </label>
+                <Select
+                  name="status"
+                  value={status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                >
+                  {PUBLICATION_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {PUBLICATION_STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </Select>
+                {needsUrl ? (
+                  <>
+                    <Input
+                      name="url"
+                      type="url"
+                      placeholder="https://…  published link"
+                      defaultValue={pub.published_url ?? ""}
+                      required
+                    />
+                    <Textarea
+                      name="notes"
+                      rows={2}
+                      placeholder="Notes (optional)"
+                      defaultValue={pub.publishing_notes ?? ""}
+                    />
+                    <button
+                      type="submit"
+                      className="h-8 w-full rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-[#2b2721]"
+                    >
+                      Mark as published
+                    </button>
+                  </>
+                ) : null}
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="h-8 rounded-md border border-[var(--color-input)] px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
               >
-                {PUBLICATION_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {PUBLICATION_STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </Select>
-              {needsUrl ? (
-                <>
-                  <Input
-                    name="url"
-                    type="url"
-                    placeholder="https://…  published link"
-                    defaultValue={pub.published_url ?? ""}
-                    required
-                  />
-                  <Textarea
-                    name="notes"
-                    rows={2}
-                    placeholder="Notes (optional)"
-                    defaultValue={pub.publishing_notes ?? ""}
-                  />
-                  <button
-                    type="submit"
-                    className="h-8 w-full rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:brightness-95"
-                  >
-                    Mark as published
-                  </button>
-                </>
-              ) : null}
-            </form>
+                Update details
+              </button>
+            )
           ) : null}
 
           {canAssign ? (

@@ -58,7 +58,7 @@ export function TaskItem({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-3.5 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold">
@@ -66,7 +66,7 @@ export function TaskItem({
           </span>
           <TaskStatusBadge status={task.status} />
           {overdue ? (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#d94f3d]">
               <CircleExclamationPoint className="h-3.5 w-3.5" />
               {dueLabel(task.due_at?.slice(0, 10) ?? null)}
             </span>
@@ -91,15 +91,15 @@ export function TaskItem({
           </span>
         </div>
         {task.status === "blocked" && task.blocked_reason ? (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p className="rounded-lg bg-[#fcebea] px-3 py-2 text-xs text-[#a93226]">
             Blocked: {task.blocked_reason}
           </p>
         ) : null}
         {state && !state.ok ? (
-          <p className="text-xs text-red-600">{state.error}</p>
+          <p className="text-xs text-[#d94f3d]">{state.error}</p>
         ) : null}
         {assignState && !assignState.ok ? (
-          <p className="text-xs text-red-600">{assignState.error}</p>
+          <p className="text-xs text-[#d94f3d]">{assignState.error}</p>
         ) : null}
       </div>
 
@@ -135,7 +135,7 @@ export function TaskItem({
                   />
                   <button
                     type="submit"
-                    className="h-8 w-full rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:brightness-95"
+                    className="h-8 w-full rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-[#2b2721]"
                   >
                     Save blocked state
                   </button>

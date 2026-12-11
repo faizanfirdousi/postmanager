@@ -2,8 +2,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   AGGREGATED_STATUS_LABELS,
   AGGREGATED_STATUS_TONES,
-  APPROVAL_STATUS_LABELS,
-  APPROVAL_STATUS_TONES,
   PLATFORM_LABELS,
   PRIORITY_LABELS,
   PRIORITY_TONES,
@@ -17,7 +15,6 @@ import {
 } from "@/lib/constants";
 import type {
   AggregatedStatus,
-  ApprovalStatus,
   PlatformPublication,
   Priority,
   PublicationStatus,
@@ -27,11 +24,11 @@ import type {
 } from "@/lib/types";
 
 const PUBLICATION_DOT: Record<PublicationStatus, string> = {
-  not_ready: "bg-zinc-300",
-  ready: "bg-blue-500",
-  publishing: "bg-indigo-500",
-  published: "bg-emerald-500",
-  failed: "bg-red-500",
+  not_ready: "bg-[#c9c1ad]",
+  ready: "bg-[#4e7fd6]",
+  publishing: "bg-primary",
+  published: "bg-[#3fa45b]",
+  failed: "bg-[#d94f3d]",
 };
 
 /**
@@ -96,14 +93,6 @@ export function PublicationStatusBadge({
   return (
     <Badge tone={PUBLICATION_STATUS_TONES[status]}>
       {PUBLICATION_STATUS_LABELS[status]}
-    </Badge>
-  );
-}
-
-export function ApprovalStatusBadge({ status }: { status: ApprovalStatus }) {
-  return (
-    <Badge tone={APPROVAL_STATUS_TONES[status]}>
-      {APPROVAL_STATUS_LABELS[status]}
     </Badge>
   );
 }

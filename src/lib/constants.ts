@@ -1,6 +1,5 @@
 import type {
   AggregatedStatus,
-  ApprovalStatus,
   AssetType,
   Platform,
   PostCategory,
@@ -54,7 +53,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   design: "Design",
   caption: "Caption writing",
-  review: "Review & approval",
+  review: "Review",
 };
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
@@ -70,13 +69,6 @@ export const PUBLICATION_STATUS_LABELS: Record<PublicationStatus, string> = {
   publishing: "Publishing in progress",
   published: "Published",
   failed: "Failed / needs attention",
-};
-
-export const APPROVAL_STATUS_LABELS: Record<ApprovalStatus, string> = {
-  not_submitted: "Not submitted",
-  pending_review: "Pending review",
-  approved: "Approved",
-  changes_requested: "Changes requested",
 };
 
 export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
@@ -120,13 +112,6 @@ export const PUBLICATION_STATUS_TONES: Record<PublicationStatus, Tone> = {
   failed: "danger",
 };
 
-export const APPROVAL_STATUS_TONES: Record<ApprovalStatus, Tone> = {
-  not_submitted: "neutral",
-  pending_review: "warning",
-  approved: "success",
-  changes_requested: "danger",
-};
-
 export const AGGREGATED_STATUS_TONES: Record<AggregatedStatus, Tone> = {
   not_started: "neutral",
   in_production: "progress",
@@ -150,6 +135,7 @@ export const ROLE_TONES: Record<Role, Tone> = {
 
 /** Maximum upload size for a single asset (PRD 4.7). */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const STORAGE_BUCKET = "post-assets";
 export const ALLOWED_UPLOAD_MIME = [
   "image/png",
   "image/jpeg",

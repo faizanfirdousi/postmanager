@@ -32,10 +32,6 @@ export function canAssignTasks(role: Role): boolean {
   return isStaff(role);
 }
 
-export function canReview(role: Role): boolean {
-  return isStaff(role);
-}
-
 export function canManageSettings(role: Role): boolean {
   return role === "admin";
 }

@@ -34,7 +34,7 @@ export async function saveCaptionAction(
   }
 
   try {
-    upsertCaption(user, postId, platform, {
+    await upsertCaption(user, postId, platform, {
       caption_text: captionText,
       hashtags,
     });
@@ -56,7 +56,7 @@ export async function deleteCaptionAction(
   if (!captionId) return actionError("Invalid caption.");
 
   try {
-    deleteCaption(user, captionId);
+    await deleteCaption(user, captionId);
   } catch (err) {
     return actionError(errorMessage(err, "Could not remove the caption."));
   }

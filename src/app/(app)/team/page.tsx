@@ -18,7 +18,7 @@ export default async function TeamPage() {
   const user = await requireUser();
   if (!isStaff(user.role)) redirect("/dashboard");
 
-  const members = listMembers(user.organization_id);
+  const members = await listMembers(user.organization_id);
   const admin = canManageMembers(user.role);
 
   return (

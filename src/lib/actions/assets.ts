@@ -1,7 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addAsset, removeAsset } from "@/lib/data/assets";
+import {
+  addAsset,
+  prepareAssetUpload,
+  recordUploadedAsset,
+  removeAsset,
+  type SignedUploadTarget,
+} from "@/lib/data/assets";
 import {
   actionError,
   actionOk,
@@ -11,6 +17,56 @@ import {
 } from "@/lib/form";
 import { requireUser } from "@/lib/session";
 import { ASSET_TYPES, type AssetType } from "@/lib/types";
+
+export async function prepareAssetUploadAction(input: {
+  postId: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+}): Promise<
+  | { ok: true; target: SignedUploadTarget }
+  | { ok: false; error: string }
+> {
+  const user = await requireUser();
+  try {
+    const target = await prepareAssetUpload(
+      user,
+      input.postId,
+      input.fileName,
+      input.mimeType,
+      input.fileSize,
+    );
+    return { ok: true, target };
+  } catch (err) {
+    return {
+      ok: false,
+      error: errorMessage(err, "Could not prepare file upload."),
+    };
+  }
+}
+
+export async function completeAssetUploadAction(input: {
+  assetId: string;
+  postId: string;
+  storagePath: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  assetType: AssetType;
+}): Promise<ActionResult> {
+  const user = await requireUser();
+  if (!ASSET_TYPES.includes(input.assetType)) {
+    return actionError("Choose an asset type.");
+  }
+  try {
+    await recordUploadedAsset(user, input);
+  } catch (err) {
+    return actionError(errorMessage(err, "Could not record the uploaded asset."));
+  }
+
+  revalidatePath(`/posts/${input.postId}`);
+  return actionOk("Asset uploaded.");
+}
 
 export async function uploadAssetAction(
   _prev: ActionResult | null,
@@ -49,7 +105,7 @@ export async function removeAssetAction(
   if (!assetId) return actionError("Invalid asset.");
 
   try {
-    removeAsset(user, assetId);
+    await removeAsset(user, assetId);
   } catch (err) {
     return actionError(errorMessage(err, "Could not remove the asset."));
   }

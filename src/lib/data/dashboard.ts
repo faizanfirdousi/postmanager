@@ -1,20 +1,23 @@
-import { getDb } from "../store";
 import {
   computePostStatus,
   isPostOverdue,
   isTaskOverdue,
 } from "../status";
+import { getDb } from "../store";
+import { isMockMode, isSupabaseConfigured } from "../supabase/env";
+import { createSupabaseServerClient } from "../supabase/server";
+import type { Profile, SessionUser } from "../types";
 import { addDays, todayISO } from "../utils";
-import type { SessionUser } from "../types";
 import { listActivity, type ActivityEntry } from "./activity";
 import {
   hydrate,
+  listPosts,
   postsInRange,
   type PostWithRelations,
 } from "./posts";
-import { compareTasksForWork, type TaskWithContext } from "./tasks";
 import type { PublicationWithContext } from "./publications";
-import { profileMap } from "./shared";
+import { fetchOrgProfileMap, profileMap } from "./shared";
+import { compareTasksForWork, type TaskWithContext } from "./tasks";
 
 export interface DashboardData {
   summary: {
@@ -37,46 +40,37 @@ export interface DashboardData {
     blockedTasks: TaskWithContext[];
     noOwnerPosts: PostWithRelations[];
     noPublisherPosts: PostWithRelations[];
-    awaitingApproval: PostWithRelations[];
     readyNotPublished: PostWithRelations[];
   };
   recentActivity: ActivityEntry[];
 }
 
-export function getDashboardData(
+function buildDashboardFromCollections(
   user: SessionUser,
-  today = todayISO(),
+  today: string,
+  activePosts: PostWithRelations[],
+  profiles: Map<string, Profile>,
+  recentActivity: ActivityEntry[],
 ): DashboardData {
-  const db = getDb();
-  const profiles = profileMap(db);
+  const allTasks: TaskWithContext[] = [];
+  const allPubs: PublicationWithContext[] = [];
 
-  const activePosts = db.content_posts
-    .filter(
-      (p) => p.organization_id === user.organization_id && !p.archived_at,
-    )
-    .map((p) => hydrate(db, p));
-
-  const allTasks: TaskWithContext[] = db.post_tasks
-    .filter((t) => {
-      const post = db.content_posts.find((p) => p.id === t.post_id);
-      return (
-        post &&
-        post.organization_id === user.organization_id &&
-        !post.archived_at
-      );
-    })
-    .map((t) => ({
-      ...t,
-      post: db.content_posts.find((p) => p.id === t.post_id),
-      assignee: t.assigned_to ? profiles.get(t.assigned_to) : undefined,
-    }));
-
-  const allPubs = db.platform_publications.filter((pub) => {
-    const post = db.content_posts.find((p) => p.id === pub.post_id);
-    return (
-      post && post.organization_id === user.organization_id && !post.archived_at
-    );
-  });
+  for (const entry of activePosts) {
+    for (const task of entry.tasks) {
+      allTasks.push({
+        ...task,
+        post: entry.post,
+        assignee: task.assigned_to ? profiles.get(task.assigned_to) : undefined,
+      });
+    }
+    for (const pub of entry.publications) {
+      allPubs.push({
+        ...pub,
+        post: entry.post,
+        assignee: pub.assigned_to ? profiles.get(pub.assigned_to) : undefined,
+      });
+    }
+  }
 
   const statusOf = (p: PostWithRelations) => p.status;
 
@@ -86,36 +80,40 @@ export function getDashboardData(
     inProgress: activePosts.filter((p) => statusOf(p) === "in_production").length,
     ready: activePosts.filter((p) => statusOf(p) === "ready_for_publishing")
       .length,
-    overdue: activePosts.filter((p) => isPostOverdue(p.post, p.publications, today))
-      .length,
+    overdue: activePosts.filter((p) =>
+      isPostOverdue(p.post, p.publications, today),
+    ).length,
     published: activePosts.filter((p) => statusOf(p) === "fully_published")
       .length,
   };
 
   const todayQueue = activePosts
     .filter((p) => p.post.scheduled_date === today)
-    .sort((a, b) => (a.post.scheduled_time ?? "").localeCompare(b.post.scheduled_time ?? ""));
+    .sort((a, b) =>
+      (a.post.scheduled_time ?? "").localeCompare(b.post.scheduled_time ?? ""),
+    );
 
   const myTasks = allTasks
     .filter((t) => t.assigned_to === user.id)
     .sort(compareTasksForWork);
 
-  const myPublishing: PublicationWithContext[] = allPubs
+  const myPublishing = allPubs
     .filter((pub) => pub.assigned_to === user.id && pub.status !== "published")
-    .map((pub) => ({
-      ...pub,
-      post: db.content_posts.find((p) => p.id === pub.post_id),
-      assignee: user.id ? profiles.get(user.id) : undefined,
-    }))
     .sort((a, b) =>
-      (a.post?.scheduled_date ?? "").localeCompare(b.post?.scheduled_date ?? ""),
+      (a.post?.scheduled_date ?? "").localeCompare(
+        b.post?.scheduled_date ?? "",
+      ),
     );
 
-  const upcoming = postsInRange(
-    user.organization_id,
-    addDays(today, 1),
-    addDays(today, 7),
-  ).sort((a, b) => a.post.scheduled_date.localeCompare(b.post.scheduled_date));
+  const from = addDays(today, 1);
+  const to = addDays(today, 7);
+  const upcoming = activePosts
+    .filter(
+      (p) => p.post.scheduled_date >= from && p.post.scheduled_date <= to,
+    )
+    .sort((a, b) =>
+      a.post.scheduled_date.localeCompare(b.post.scheduled_date),
+    );
 
   const attention = {
     overdueTasks: allTasks
@@ -127,9 +125,6 @@ export function getDashboardData(
     ),
     noPublisherPosts: activePosts.filter((p) =>
       p.publications.some((pub) => !pub.assigned_to),
-    ),
-    awaitingApproval: activePosts.filter(
-      (p) => p.post.approval_status === "pending_review",
     ),
     readyNotPublished: activePosts.filter(
       (p) => p.status === "ready_for_publishing",
@@ -144,8 +139,66 @@ export function getDashboardData(
     upcoming,
     allPosts: activePosts,
     attention,
-    recentActivity: listActivity(user.organization_id, { limit: 8 }),
+    recentActivity,
   };
+}
+
+export async function getDashboardData(
+  user: SessionUser,
+  today = todayISO(),
+): Promise<DashboardData> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const [activePosts, profiles, recentActivity] = await Promise.all([
+      listPosts(user.organization_id),
+      fetchOrgProfileMap(supabase, user.organization_id),
+      listActivity(user.organization_id, { limit: 8 }),
+    ]);
+
+    return buildDashboardFromCollections(
+      user,
+      today,
+      activePosts,
+      profiles,
+      recentActivity,
+    );
+  }
+
+  if (!isMockMode()) {
+    return buildDashboardFromCollections(
+      user,
+      today,
+      [],
+      new Map(),
+      [],
+    );
+  }
+
+  const db = getDb();
+  const profiles = profileMap(db);
+  const activePosts = db.content_posts
+    .filter(
+      (p) => p.organization_id === user.organization_id && !p.archived_at,
+    )
+    .map((p) => hydrate(db, p));
+  const upcoming = await postsInRange(
+    user.organization_id,
+    addDays(today, 1),
+    addDays(today, 7),
+  );
+  const recentActivity = await listActivity(user.organization_id, { limit: 8 });
+
+  const result = buildDashboardFromCollections(
+    user,
+    today,
+    activePosts,
+    profiles,
+    recentActivity,
+  );
+  result.upcoming = upcoming.sort((a, b) =>
+    a.post.scheduled_date.localeCompare(b.post.scheduled_date),
+  );
+  return result;
 }
 
 export { computePostStatus };

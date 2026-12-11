@@ -202,7 +202,7 @@ export function PostForm({
 
         {/* Platforms + assignments */}
         <div className="space-y-5">
-          <div className="rounded-xl border bg-card p-4 shadow-sm">
+          <div className="rounded-lg border bg-card p-4">
             <p className="text-sm font-semibold">Platforms</p>
             <p className="mb-3 text-xs text-muted-foreground">
               One publishing record is created per platform.
@@ -224,7 +224,7 @@ export function PostForm({
               ))}
             </div>
             {errors.platforms ? (
-              <p className="mt-2 text-xs text-red-600">
+              <p className="mt-2 text-xs text-[#d94f3d]">
                 {errors.platforms.message}
               </p>
             ) : null}
@@ -257,7 +257,7 @@ export function PostForm({
             ) : null}
           </div>
 
-          <div className="rounded-xl border bg-card p-4 shadow-sm">
+          <div className="rounded-lg border bg-card p-4">
             <p className="text-sm font-semibold">Task owners</p>
             <p className="mb-3 text-xs text-muted-foreground">
               Design, caption and review tasks are created automatically.
@@ -304,7 +304,7 @@ export function PostForm({
           {mode === "create" ? "Create post" : "Save changes"}
         </Button>
         {serverError ? (
-          <span className="text-xs text-red-600">{serverError}</span>
+          <span className="text-xs text-[#d94f3d]">{serverError}</span>
         ) : null}
       </div>
     </form>

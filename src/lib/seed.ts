@@ -85,8 +85,6 @@ export function buildSeed(): Database {
       date: string;
       time: string | null;
       priority: ContentPost["priority"];
-      approval: ContentPost["approval_status"];
-      approvalNote?: string | null;
       referenceUrl?: string | null;
       notes?: string | null;
       archivedAt?: string | null;
@@ -103,8 +101,6 @@ export function buildSeed(): Database {
         priority: input.priority,
         reference_url: input.referenceUrl ?? null,
         internal_notes: input.notes ?? null,
-        approval_status: input.approval,
-        approval_note: input.approvalNote ?? null,
         created_by: rahul.id,
         created_at: now,
         updated_at: now,
@@ -221,7 +217,6 @@ export function buildSeed(): Database {
       date: d(0),
       time: "11:00",
       priority: "high",
-      approval: "approved",
       referenceUrl: "https://acmeevents.dev/speakers/anish",
       notes: "Use the official headshot from the speaker pack.",
     });
@@ -255,7 +250,6 @@ export function buildSeed(): Database {
     );
     addAsset(p1, priya.id, "anish-bista-speaker.png", "image/png", 1_842_000, "design");
     addActivity(p1, rahul.id, "post.created", "post", p1.id, { title: p1.title });
-    addActivity(p1, rahul.id, "post.approved", "post", p1.id, {}, at(d(-1), "12:10"));
     addActivity(p1, rahul.id, "publication.published", "platform_publication", p1.id, {
       platform: "linkedin",
     }, at(d(0), "11:05"));
@@ -268,7 +262,6 @@ export function buildSeed(): Database {
       date: d(0),
       time: "18:30",
       priority: "normal",
-      approval: "pending_review",
       notes: "Coordinate with the workshop lead on venue capacity.",
     });
     addTask(p2, "design", priya.id, "completed", {
@@ -303,7 +296,6 @@ export function buildSeed(): Database {
       date: d(-1),
       time: "09:00",
       priority: "urgent",
-      approval: "approved",
     });
     addTask(p3, "design", priya.id, "completed", {
       dueDate: d(-3),
@@ -344,7 +336,6 @@ export function buildSeed(): Database {
       date: d(3),
       time: "12:00",
       priority: "normal",
-      approval: "not_submitted",
     });
     addTask(p4, "design", null, "not_started", { dueDate: d(1) });
     addTask(p4, "caption", null, "not_started", { dueDate: d(1) });
@@ -360,7 +351,6 @@ export function buildSeed(): Database {
       date: d(2),
       time: "10:00",
       priority: "normal",
-      approval: "approved",
     });
     addTask(p5, "design", priya.id, "completed", {
       dueDate: d(-1),
@@ -387,7 +377,6 @@ export function buildSeed(): Database {
       "#AcmeEvents #Community #CloudNative",
       faizan.id,
     );
-    addActivity(p5, anish.id, "post.approved", "post", p5.id, {}, at(d(1), "09:30"));
 
     // p6 — In production, blocked on design
     const p6 = addPost({
@@ -397,8 +386,6 @@ export function buildSeed(): Database {
       date: d(5),
       time: "13:00",
       priority: "high",
-      approval: "changes_requested",
-      approvalNote: "Please verify the CFP deadline date before publishing.",
     });
     addTask(p6, "design", priya.id, "blocked", {
       dueDate: d(3),
@@ -420,7 +407,6 @@ export function buildSeed(): Database {
       date: d(-3),
       time: "10:30",
       priority: "normal",
-      approval: "approved",
     });
     addTask(p7, "design", priya.id, "completed", {
       dueDate: d(-5),
@@ -464,7 +450,6 @@ export function buildSeed(): Database {
       date: d(6),
       time: "17:00",
       priority: "low",
-      approval: "not_submitted",
     });
     addTask(p8, "design", priya.id, "not_started", { dueDate: d(4) });
     addTask(p8, "caption", faizan.id, "not_started", { dueDate: d(4) });

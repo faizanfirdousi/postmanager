@@ -13,7 +13,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "h-9 w-full rounded-lg border border-[var(--color-input)] bg-card px-3 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-[var(--color-ring)] focus:ring-2 focus:ring-[var(--color-ring)]/25 disabled:opacity-60",
+        "h-10 w-full rounded-md border border-[var(--color-input)] bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-[var(--color-ring)] focus:ring-2 focus:ring-[var(--color-ring)]/20 disabled:opacity-60",
         className,
       )}
       {...props}
@@ -28,7 +28,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full rounded-lg border border-[var(--color-input)] bg-card px-3 py-2 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-[var(--color-ring)] focus:ring-2 focus:ring-[var(--color-ring)]/25 disabled:opacity-60",
+        "w-full rounded-md border border-[var(--color-input)] bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-[var(--color-ring)] focus:ring-2 focus:ring-[var(--color-ring)]/20 disabled:opacity-60",
         className,
       )}
       {...props}
@@ -44,7 +44,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "h-9 w-full appearance-none rounded-lg border border-[var(--color-input)] bg-card bg-[length:16px] bg-[right_0.6rem_center] bg-no-repeat px-3 pr-9 text-sm shadow-sm outline-none transition-colors focus:border-[var(--color-ring)] focus:ring-2 focus:ring-[var(--color-ring)]/25 disabled:opacity-60",
+        "h-10 w-full appearance-none rounded-md border border-[var(--color-input)] bg-card bg-[length:16px] bg-[right_0.6rem_center] bg-no-repeat px-3 pr-9 text-sm outline-none transition-colors focus:border-[var(--color-ring)] focus:ring-2 focus:ring-[var(--color-ring)]/20 disabled:opacity-60",
         "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2371717a%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><polyline points=%226 9 12 15 18 9%22/></svg>')]",
         className,
       )}
@@ -98,7 +98,7 @@ export function Field({
         </Label>
       ) : null}
       {children}
-      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+      {error ? <p className="text-xs text-[#d94f3d]">{error}</p> : null}
     </div>
   );
 }

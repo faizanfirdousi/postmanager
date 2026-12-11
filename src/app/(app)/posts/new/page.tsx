@@ -13,7 +13,7 @@ export default async function NewPostPage() {
   const user = await requireUser();
   if (!canCreatePost(user.role)) redirect("/posts");
 
-  const members = listMembers(user.organization_id).map((m) => m.profile);
+  const members = (await listMembers(user.organization_id)).map((m) => m.profile);
 
   return (
     <div className="space-y-6">

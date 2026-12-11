@@ -77,7 +77,7 @@ export async function createPostAction(
 
   let postId: string;
   try {
-    const post = createPost(user, {
+    const post = await createPost(user, {
       title: values.title,
       description: values.description ?? null,
       category: values.category,
@@ -119,7 +119,7 @@ export async function updatePostAction(
   const values = parsed.data;
 
   try {
-    updatePost(user, postId, {
+    await updatePost(user, postId, {
       title: values.title,
       description: values.description ?? null,
       category: values.category,
@@ -155,7 +155,7 @@ export async function archivePostAction(
   if (!postId) return actionError("Missing post reference.");
 
   try {
-    setPostArchived(user, postId, archived);
+    await setPostArchived(user, postId, archived);
   } catch (err) {
     return actionError(errorMessage(err, "Could not update the post."));
   }

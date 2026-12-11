@@ -42,12 +42,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-card/50 px-6 py-12 text-center",
+        "flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-card/60 px-6 py-12 text-center",
         className,
       )}
     >
       {icon ? (
-        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-accent/30 text-foreground">
           {icon}
         </div>
       ) : null}
@@ -72,7 +72,7 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
         {description ? (
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}

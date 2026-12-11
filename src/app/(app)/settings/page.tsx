@@ -5,16 +5,24 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/feedback";
 import {
+  updatePasswordAction,
   updateProfileAction,
 } from "@/lib/actions/settings";
-import { APP_TIMEZONE, APP_NAME } from "@/lib/constants";
+import { APP_NAME, APP_TIMEZONE } from "@/lib/constants";
 import { canManageSettings } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
+import { isMockMode, isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: PageProps<"/settings">) {
   const user = await requireUser();
+  const params = await searchParams;
+  const setupPassword = params.setup === "password";
+  const supabaseReady = isSupabaseConfigured();
+  const mockMode = isMockMode();
 
   return (
     <div className="space-y-6">
@@ -25,6 +33,13 @@ export default async function SettingsPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {setupPassword ? (
+            <div className="rounded-xl border border-[#b9dfc6] bg-[#ebf7ef] px-4 py-3 text-sm text-[#1e5c33]">
+              Welcome! Set a password below so you can sign in anytime with your
+              work email.
+            </div>
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle>Your profile</CardTitle>
@@ -55,7 +70,48 @@ export default async function SettingsPage() {
             </CardContent>
           </Card>
 
-          {canManageSettings(user.role) ? (
+          {supabaseReady ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Password</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ActionForm
+                  action={updatePasswordAction}
+                  submitLabel="Update password"
+                  submitSize="sm"
+                  submitRowClassName="mt-0"
+                >
+                  <Field
+                    label="New password"
+                    htmlFor="password"
+                    hint="Minimum 8 characters"
+                  >
+                    <Input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                  </Field>
+                  <Field label="Confirm password" htmlFor="confirm_password">
+                    <Input
+                      id="confirm_password"
+                      name="confirm_password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                  </Field>
+                </ActionForm>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {mockMode && canManageSettings(user.role) ? (
             <Card>
               <CardHeader>
                 <CardTitle>Danger zone</CardTitle>
@@ -103,9 +159,9 @@ export default async function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-muted-foreground">
               <p>
-                Running on a local file-backed store that mirrors the target
-                Supabase schema. Supabase Auth, Postgres and Storage can be
-                swapped in without changing routes or components.
+                {supabaseReady
+                  ? "Connected to Supabase (Postgres with Row Level Security, Supabase Auth, and private Supabase Storage)."
+                  : "Running on the local development JSON store (.data/db.json). Configure Supabase environment variables for production."}
               </p>
             </CardContent>
           </Card>

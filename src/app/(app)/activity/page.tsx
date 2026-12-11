@@ -12,8 +12,10 @@ export const metadata = { title: "Activity Log" };
 
 export default async function ActivityPage() {
   const user = await requireUser();
-  const entries = listActivity(user.organization_id, { limit: 150 });
-  const posts = listPosts(user.organization_id, { includeArchived: true });
+  const [entries, posts] = await Promise.all([
+    listActivity(user.organization_id, { limit: 150 }),
+    listPosts(user.organization_id, { includeArchived: true }),
+  ]);
   const titleById = new Map(posts.map((p) => [p.post.id, p.post.title]));
 
   return (

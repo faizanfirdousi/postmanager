@@ -1,15 +1,33 @@
-import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
+import { ActionForm } from "@/components/app/action-form";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/form";
-import { emailLoginAction, quickLoginAction } from "@/lib/actions/auth";
+import {
+  emailLoginAction,
+  passwordLoginAction,
+  quickLoginAction,
+  resetPasswordRequestAction,
+} from "@/lib/actions/auth";
 import { APP_NAME, ROLE_LABELS, ROLE_TONES } from "@/lib/constants";
-import { getDb } from "@/lib/store";
 import { getSessionUser } from "@/lib/session";
-import { Avatar } from "@/components/ui/avatar";
+import { getDb } from "@/lib/store";
+import { isMockMode, isSupabaseConfigured } from "@/lib/supabase/env";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
+
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid: "Invalid email or password.",
+  credentials: "Enter both your email and password.",
+  inactive: "Your account is inactive or not assigned to a workspace.",
+  auth_callback: "Your sign-in or reset link has expired. Request a new one.",
+  unconfigured: "Authentication backend is not configured yet.",
+  unknown: "No active member matches that email.",
+  email: "Enter the email address you were onboarded with.",
+};
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const user = await getSessionUser();
@@ -17,39 +35,39 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
+  const next = typeof params.next === "string" ? params.next : "/dashboard";
+  const supabaseReady = isSupabaseConfigured();
+  const mockMode = isMockMode();
 
-  const db = getDb();
-  const org = db.organizations[0];
-  const members = db.memberships
-    .filter((m) => m.organization_id === org?.id)
-    .map((m) => ({
-      role: m.role,
-      profile: db.profiles.find((p) => p.id === m.user_id),
-    }))
-    .filter((m) => m.profile && m.profile.is_active)
-    .sort((a, b) => {
-      const order = { admin: 0, coordinator: 1, volunteer: 2 };
-      return order[a.role] - order[b.role];
-    });
+  const errorMessage = error
+    ? (ERROR_MESSAGES[error] ?? "Please sign in to continue.")
+    : null;
 
-  const errorMessage =
-    error === "unknown"
-      ? "No active member matches that email."
-      : error === "email"
-        ? "Enter the email address you were onboarded with."
-        : error
-          ? "Please pick a workspace member to continue."
-          : null;
+  const db = mockMode ? getDb() : null;
+  const org = db?.organizations[0];
+  const members = db
+    ? db.memberships
+        .filter((m) => m.organization_id === org?.id)
+        .map((m) => ({
+          role: m.role,
+          profile: db.profiles.find((p) => p.id === m.user_id),
+        }))
+        .filter((m) => m.profile && m.profile.is_active)
+        .sort((a, b) => {
+          const order = { admin: 0, coordinator: 1, volunteer: 2 };
+          return order[a.role] - order[b.role];
+        })
+    : [];
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#1c1b31] p-10 text-white lg:flex">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#17150e] p-10 text-white lg:flex">
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
             background:
-              "radial-gradient(circle at 20% 20%, #4f46e5 0%, transparent 45%), radial-gradient(circle at 80% 70%, #7c3aed 0%, transparent 40%)",
+              "radial-gradient(circle at 20% 20%, #6d4aff 0%, transparent 45%), radial-gradient(circle at 80% 70%, #ffc53d 0%, transparent 40%)",
           }}
         />
         <div className="relative flex items-center gap-2 text-sm font-semibold">
@@ -59,7 +77,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {APP_NAME}
         </div>
         <div className="relative space-y-4">
-          <h1 className="max-w-sm text-3xl font-semibold leading-tight">
+          <h1 className="max-w-sm text-4xl font-extrabold leading-[1.1] tracking-tight">
             Plan, produce and track every post your team publishes.
           </h1>
           <p className="max-w-sm text-sm text-white/70">
@@ -69,12 +87,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </p>
           <ul className="space-y-2 pt-2 text-sm text-white/80">
             <li className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-300" />
+              <ShieldCheck className="h-4 w-4 text-accent" />
               Role-based access for admins, coordinators and volunteers
             </li>
             <li className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-300" />
-              Nothing goes out without explicit approval
+              <ShieldCheck className="h-4 w-4 text-accent" />
+              Every post is tracked from production to published
             </li>
           </ul>
         </div>
@@ -94,66 +112,147 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-xl font-semibold tracking-tight">
+            <h2 className="text-2xl font-extrabold tracking-tight">
               Sign in
             </h2>
             <p className="text-sm text-muted-foreground">
-              {org?.name ?? "Workspace"} · choose your account to continue.
+              {supabaseReady
+                ? "Sign in with the credentials provided by your workspace admin."
+                : mockMode
+                  ? `${org?.name ?? "Workspace"} · local dev mode.`
+                  : "Deployment setup required."}
             </p>
           </div>
 
           {errorMessage ? (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p className="rounded-xl border border-[#f6d7d3] bg-[#fcebea] px-3 py-2 text-sm text-[#a93226]">
               {errorMessage}
             </p>
           ) : null}
 
-          <form action={emailLoginAction} className="space-y-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Work email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@acme.dev"
-                required
-              />
+          {supabaseReady ? (
+            <div className="space-y-6">
+              <form action={passwordLoginAction} className="space-y-3">
+                <input type="hidden" name="next" value={next} />
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="email">Work email</Label>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@acme.dev"
+                    required
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="password">Password</Label>
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" size="lg">
+                  Sign in
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </form>
+
+              <details className="rounded-xl border bg-card p-3.5 text-sm">
+                <summary className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Forgot password or first-time setup?
+                </summary>
+                <div className="mt-3">
+                  <ActionForm
+                    action={resetPasswordRequestAction}
+                    submitLabel="Send reset link"
+                    submitVariant="outline"
+                    submitSize="sm"
+                    submitRowClassName="mt-0"
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="reset-email">Work email</Label>
+                      <Input
+                        id="reset-email"
+                        name="email"
+                        type="email"
+                        placeholder="you@acme.dev"
+                        required
+                      />
+                    </div>
+                  </ActionForm>
+                </div>
+              </details>
+
+              <p className="text-xs text-muted-foreground">
+                Public registration is disabled. Ask an administrator to invite
+                your account.
+              </p>
             </div>
-            <Button type="submit" className="w-full" size="lg">
-              Continue with email
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </form>
+          ) : mockMode ? (
+            <>
+              <form action={emailLoginAction} className="space-y-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="email">Work email</Label>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@acme.dev"
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" size="lg">
+                  Continue with email
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </form>
 
-          <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            or pick a demo account
-            <span className="h-px flex-1 bg-border" />
-          </div>
+              <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                or pick a demo account
+                <span className="h-px flex-1 bg-border" />
+              </div>
 
-          <form action={quickLoginAction} className="space-y-2">
-            {members.map(({ profile, role }) => (
-              <button
-                key={profile!.id}
-                name="userId"
-                value={profile!.id}
-                type="submit"
-                className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left shadow-sm transition-colors hover:border-[var(--color-ring)] hover:bg-muted"
-              >
-                <Avatar name={profile!.full_name} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">
-                    {profile!.full_name}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {profile!.email}
-                  </span>
-                </span>
-                <Badge tone={ROLE_TONES[role]}>{ROLE_LABELS[role]}</Badge>
-              </button>
-            ))}
-          </form>
+              <form action={quickLoginAction} className="space-y-2">
+                {members.map(({ profile, role }) => (
+                  <button
+                    key={profile!.id}
+                    name="userId"
+                    value={profile!.id}
+                    type="submit"
+                    className="flex w-full items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-left transition-colors hover:border-[var(--color-ring)] hover:bg-muted"
+                  >
+                    <Avatar name={profile!.full_name} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium">
+                        {profile!.full_name}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {profile!.email}
+                      </span>
+                    </span>
+                    <Badge tone={ROLE_TONES[role]}>{ROLE_LABELS[role]}</Badge>
+                  </button>
+                ))}
+              </form>
+            </>
+          ) : (
+            <div className="rounded-xl border border-[#f5d89a] bg-[#fef7e6] p-4 text-sm text-[#7a5409]">
+              <p className="font-semibold">Supabase environment variables missing</p>
+              <p className="mt-1 text-xs">
+                Set <code>NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
+                <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and{" "}
+                <code>SUPABASE_SERVICE_ROLE_KEY</code> in your Vercel project
+                settings, then redeploy.
+              </p>
+            </div>
+          )}
         </div>
       </main>
     </div>

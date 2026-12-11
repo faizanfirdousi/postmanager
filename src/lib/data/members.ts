@@ -1,8 +1,11 @@
-import { getDb, mutate } from "../store";
 import { canManageMembers } from "../permissions";
+import { getDb, mutate } from "../store";
+import { createSupabaseAdminClient } from "../supabase/admin";
+import { getAppUrl, isMockMode, isSupabaseConfigured } from "../supabase/env";
+import { createSupabaseServerClient } from "../supabase/server";
 import type { Membership, Profile, Role, SessionUser } from "../types";
 import { newId } from "../utils";
-import { appendActivity } from "./activity";
+import { appendActivity, insertSupabaseActivity } from "./activity";
 import { profileMap, roleMap } from "./shared";
 
 export interface MemberRecord {
@@ -10,7 +13,35 @@ export interface MemberRecord {
   membership: Membership;
 }
 
-export function listMembers(orgId: string): MemberRecord[] {
+export async function listMembers(orgId: string): Promise<MemberRecord[]> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("memberships")
+      .select("*, profiles(*)")
+      .eq("organization_id", orgId);
+    if (error) throw new Error(error.message);
+
+    return (data ?? [])
+      .map((row) => {
+        const prof = (Array.isArray(row.profiles)
+          ? row.profiles[0]
+          : row.profiles) as Profile | null;
+        if (!prof) return null;
+        const membership: Membership = {
+          id: row.id,
+          organization_id: row.organization_id,
+          user_id: row.user_id,
+          role: row.role as Role,
+          created_at: row.created_at,
+        };
+        return { profile: prof, membership };
+      })
+      .filter((r): r is MemberRecord => r !== null)
+      .sort((a, b) => a.profile.full_name.localeCompare(b.profile.full_name));
+  }
+
+  if (!isMockMode()) return [];
   const db = getDb();
   const profiles = profileMap(db);
   const memberships = db.memberships.filter((m) => m.organization_id === orgId);
@@ -20,8 +51,12 @@ export function listMembers(orgId: string): MemberRecord[] {
     .sort((a, b) => a.profile.full_name.localeCompare(b.profile.full_name));
 }
 
-export function getMember(orgId: string, userId: string): MemberRecord | null {
-  return listMembers(orgId).find((m) => m.profile.id === userId) ?? null;
+export async function getMember(
+  orgId: string,
+  userId: string,
+): Promise<MemberRecord | null> {
+  const members = await listMembers(orgId);
+  return members.find((m) => m.profile.id === userId) ?? null;
 }
 
 function adminCount(
@@ -38,23 +73,111 @@ function adminCount(
   ).length;
 }
 
-export function createMember(
+export async function createMember(
   actor: SessionUser,
   input: { full_name: string; email: string; role: Role },
-): Profile {
+): Promise<Profile> {
   if (!canManageMembers(actor.role)) {
     throw new Error("Only administrators can add team members.");
   }
+
+  const email = input.email.trim().toLowerCase();
+  const fullName = input.full_name.trim();
+  if (!email.includes("@")) throw new Error("Enter a valid email address.");
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const admin = createSupabaseAdminClient();
+
+    const { data: existingProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (existingProfile) {
+      const { data: existingMembership } = await admin
+        .from("memberships")
+        .select("id")
+        .eq("organization_id", actor.organization_id)
+        .eq("user_id", existingProfile.id)
+        .maybeSingle();
+      if (existingMembership) {
+        throw new Error("A member with this email already exists.");
+      }
+    }
+
+    let userId = existingProfile?.id;
+    if (!userId) {
+      const { data: invited, error: inviteError } =
+        await admin.auth.admin.inviteUserByEmail(email, {
+          data: { full_name: fullName },
+          redirectTo: `${getAppUrl()}/auth/callback?next=/settings?setup=password`,
+        });
+
+      if (inviteError) {
+        // Fallback: check if auth user already exists without a profile row.
+        const { data: listed } = await admin.auth.admin.listUsers({
+          perPage: 200,
+        });
+        const existingAuth = listed?.users.find(
+          (u) => u.email?.toLowerCase() === email,
+        );
+        if (!existingAuth) {
+          throw new Error(inviteError.message);
+        }
+        userId = existingAuth.id;
+      } else {
+        userId = invited.user.id;
+      }
+    }
+
+    const { data: profile, error: profError } = await admin
+      .from("profiles")
+      .upsert(
+        {
+          id: userId,
+          full_name: fullName,
+          email,
+          is_active: true,
+        },
+        { onConflict: "id" },
+      )
+      .select("*")
+      .single();
+    if (profError || !profile) {
+      throw new Error(profError?.message ?? "Could not create profile.");
+    }
+
+    const { error: memError } = await admin.from("memberships").insert({
+      organization_id: actor.organization_id,
+      user_id: userId,
+      role: input.role,
+    });
+    if (memError) throw new Error(memError.message);
+
+    await insertSupabaseActivity(supabase, {
+      organization_id: actor.organization_id,
+      actor_id: actor.id,
+      action: "member.created",
+      entity_type: "membership",
+      entity_id: userId,
+      metadata: { email, role: input.role },
+    });
+
+    return profile as Profile;
+  }
+
+  if (!isMockMode()) throw new Error("Database is not configured.");
+
   return mutate((db) => {
-    const email = input.email.trim().toLowerCase();
-    if (!email.includes("@")) throw new Error("Enter a valid email address.");
     if (db.profiles.some((p) => p.email.toLowerCase() === email)) {
       throw new Error("A member with this email already exists.");
     }
     const now = new Date().toISOString();
     const profile: Profile = {
       id: newId(),
-      full_name: input.full_name.trim(),
+      full_name: fullName,
       email,
       avatar_url: null,
       is_active: true,
@@ -81,14 +204,58 @@ export function createMember(
   });
 }
 
-export function updateMemberRole(
+export async function updateMemberRole(
   actor: SessionUser,
   userId: string,
   role: Role,
-): void {
+): Promise<void> {
   if (!canManageMembers(actor.role)) {
     throw new Error("Only administrators can change roles.");
   }
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: current, error: fetchError } = await supabase
+      .from("memberships")
+      .select("id, role")
+      .eq("organization_id", actor.organization_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (fetchError) throw new Error(fetchError.message);
+    if (!current) throw new Error("Member not found.");
+
+    if (current.role === "admin" && role !== "admin") {
+      const { count, error: countErr } = await supabase
+        .from("memberships")
+        .select("*", { count: "exact", head: true })
+        .eq("organization_id", actor.organization_id)
+        .eq("role", "admin")
+        .neq("user_id", userId);
+      if (countErr) throw new Error(countErr.message);
+      if ((count ?? 0) === 0) {
+        throw new Error("There must be at least one administrator.");
+      }
+    }
+
+    const { error: updateError } = await supabase
+      .from("memberships")
+      .update({ role })
+      .eq("id", current.id);
+    if (updateError) throw new Error(updateError.message);
+
+    await insertSupabaseActivity(supabase, {
+      organization_id: actor.organization_id,
+      actor_id: actor.id,
+      action: "member.role_changed",
+      entity_type: "membership",
+      entity_id: userId,
+      metadata: { role },
+    });
+    return;
+  }
+
+  if (!isMockMode()) throw new Error("Database is not configured.");
+
   mutate((db) => {
     const membership = db.memberships.find(
       (m) => m.organization_id === actor.organization_id && m.user_id === userId,
@@ -113,14 +280,47 @@ export function updateMemberRole(
   });
 }
 
-export function setMemberActive(
+export async function setMemberActive(
   actor: SessionUser,
   userId: string,
   active: boolean,
-): void {
+): Promise<void> {
   if (!canManageMembers(actor.role)) {
     throw new Error("Only administrators can manage member access.");
   }
+  if (!active && userId === actor.id) {
+    throw new Error("You cannot deactivate your own account.");
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: membership } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("organization_id", actor.organization_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!membership) throw new Error("Member not found.");
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ is_active: active })
+      .eq("id", userId);
+    if (error) throw new Error(error.message);
+
+    await insertSupabaseActivity(supabase, {
+      organization_id: actor.organization_id,
+      actor_id: actor.id,
+      action: active ? "member.activated" : "member.deactivated",
+      entity_type: "membership",
+      entity_id: userId,
+      metadata: {},
+    });
+    return;
+  }
+
+  if (!isMockMode()) throw new Error("Database is not configured.");
+
   mutate((db) => {
     const profile = db.profiles.find((p) => p.id === userId);
     if (!profile) throw new Error("Member not found.");
@@ -141,12 +341,34 @@ export function setMemberActive(
 }
 
 /** Update the signed-in member's own profile (name). */
-export function updateProfile(
+export async function updateProfile(
   actor: SessionUser,
   input: { full_name: string },
-): void {
+): Promise<void> {
   const name = input.full_name.trim();
   if (name.length < 2) throw new Error("Enter your name.");
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name: name })
+      .eq("id", actor.id);
+    if (error) throw new Error(error.message);
+
+    await insertSupabaseActivity(supabase, {
+      organization_id: actor.organization_id,
+      actor_id: actor.id,
+      action: "profile.updated",
+      entity_type: "profile",
+      entity_id: actor.id,
+      metadata: {},
+    });
+    return;
+  }
+
+  if (!isMockMode()) throw new Error("Database is not configured.");
+
   mutate((db) => {
     const profile = db.profiles.find((p) => p.id === actor.id);
     if (!profile) throw new Error("Profile not found.");

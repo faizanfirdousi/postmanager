@@ -12,6 +12,8 @@ import {
 import { canManageSettings } from "@/lib/permissions";
 import { clearSessionCookie, requireUser } from "@/lib/session";
 import { resetDb } from "@/lib/store";
+import { isMockMode, isSupabaseConfigured } from "@/lib/supabase/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function updateProfileAction(
   _prev: ActionResult | null,
@@ -21,7 +23,7 @@ export async function updateProfileAction(
   const fullName = String(formData.get("full_name") ?? "");
 
   try {
-    updateProfile(user, { full_name: fullName });
+    await updateProfile(user, { full_name: fullName });
   } catch (err) {
     return actionError(errorMessage(err, "Could not save your profile."));
   }
@@ -31,12 +33,41 @@ export async function updateProfileAction(
   return actionOk("Profile updated.");
 }
 
+export async function updatePasswordAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireUser();
+  if (!isSupabaseConfigured()) {
+    return actionError("Password management requires Supabase Auth.");
+  }
+
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm_password") ?? "");
+  if (password.length < 8) {
+    return actionError("Password must be at least 8 characters.");
+  }
+  if (password !== confirm) {
+    return actionError("Passwords do not match.");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return actionError(error.message);
+  }
+
+  return actionOk("Password updated.");
+}
+
 /**
- * Regenerate the demo dataset. Because the seed assigns new ids, the current
- * session becomes invalid — we clear it and return to the sign-in screen.
+ * Regenerate the demo dataset (local dev mock mode only).
  */
 export async function resetDemoDataAction(): Promise<void> {
   const user = await requireUser();
+  if (!isMockMode()) {
+    throw new Error("Demo reset is disabled when running with Supabase.");
+  }
   if (!canManageSettings(user.role)) {
     throw new Error("Only administrators can reset demo data.");
   }
