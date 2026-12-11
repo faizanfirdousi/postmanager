@@ -1,4 +1,4 @@
-// Domain model for Post Manager.
+// Domain model for Shipost.
 //
 // These types mirror the target Supabase Postgres schema (see
 // supabase/migrations and DATABASE.md). All timestamps are ISO-8601 UTC

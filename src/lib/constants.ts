@@ -10,7 +10,7 @@ import type {
   TaskType,
 } from "./types";
 
-export const APP_NAME = "Post Manager";
+export const APP_NAME = "Shipost";
 export const APP_TIMEZONE = "Asia/Kolkata";
 
 /**

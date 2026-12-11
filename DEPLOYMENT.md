@@ -6,13 +6,14 @@
 2. Run the SQL migrations in order via the Supabase **SQL Editor** (or `supabase db push` if using the Supabase CLI):
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_storage_bucket.sql`
+   - `supabase/migrations/0003_security_and_rls_hardening.sql`
 3. In **Authentication → Providers → Email**:
-   - Disable **Allow new users to sign up** (public registration is disabled per PRD §8; admins invite members from `/team`).
+   - Disable **Allow new users to sign up** (admins onboard members from `/team`).
 4. In **Authentication → URL Configuration**:
-   - Set **Site URL** to your production URL (e.g. `https://postmanager.yourdomain.com`).
+   - Set **Site URL** to your production URL (e.g. `https://shipost.vercel.app`).
    - Add Redirect URLs:
      - `https://*.vercel.app/auth/callback`
-     - `https://postmanager.yourdomain.com/auth/callback`
+     - `https://shipost.vercel.app/auth/callback`
      - `http://localhost:3000/auth/callback` (for local testing)
 
 ## 2. Seed initial organization and users (optional demo data or first admin)
@@ -27,7 +28,7 @@ This creates the `Acme Events 2027` organization, 6 team accounts, and 8 sample 
 
 ## 3. Deploy to Vercel
 
-1. Import the GitHub repository (`faizanfirdousi/postmanager`) in Vercel.
+1. Import the GitHub repository in Vercel and name the project `shipost`.
 2. Add these **Environment Variables** in Vercel Project Settings (Production & Preview):
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
