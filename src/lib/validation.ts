@@ -55,6 +55,13 @@ export const memberFormSchema = z.object({
       "Enter a valid email address.",
     ),
   role: z.enum(ROLES),
+  password: z
+    .string()
+    .optional()
+    .refine(
+      (v) => !v || v.length >= 8,
+      "Password must be at least 8 characters.",
+    ),
 });
 
 export type MemberFormValues = z.infer<typeof memberFormSchema>;

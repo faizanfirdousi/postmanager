@@ -32,19 +32,26 @@ export async function createMemberAction(
     full_name: String(formData.get("full_name") ?? ""),
     email: String(formData.get("email") ?? ""),
     role: String(formData.get("role") ?? ""),
+    password: String(formData.get("password") ?? "").trim() || undefined,
   });
   if (!parsed.success) {
     return actionError(parsed.error.issues[0]?.message ?? "Check the form.");
   }
 
+  let message = "Member added.";
   try {
-    await createMember(user, parsed.data);
+    const result = await createMember(user, parsed.data);
+    if (result.generatedPassword) {
+      message = `Member added. Temporary password: ${result.generatedPassword}`;
+    } else if (parsed.data.password) {
+      message = "Member added. They can sign in immediately with that password.";
+    }
   } catch (err) {
     return actionError(errorMessage(err, "Could not add the member."));
   }
 
   revalidateTeam();
-  return actionOk("Member added.");
+  return actionOk(message);
 }
 
 export async function updateMemberRoleAction(

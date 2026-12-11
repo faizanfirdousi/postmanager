@@ -1,7 +1,8 @@
+import crypto from "node:crypto";
 import { canManageMembers } from "../permissions";
 import { getDb, mutate } from "../store";
 import { createSupabaseAdminClient } from "../supabase/admin";
-import { getAppUrl, isMockMode, isSupabaseConfigured } from "../supabase/env";
+import { isMockMode, isSupabaseConfigured } from "../supabase/env";
 import { createSupabaseServerClient } from "../supabase/server";
 import type { Membership, Profile, Role, SessionUser } from "../types";
 import { newId } from "../utils";
@@ -75,15 +76,19 @@ function adminCount(
 
 export async function createMember(
   actor: SessionUser,
-  input: { full_name: string; email: string; role: Role },
-): Promise<Profile> {
+  input: { full_name: string; email: string; role: Role; password?: string },
+): Promise<{ profile: Profile; generatedPassword?: string }> {
   if (!canManageMembers(actor.role)) {
     throw new Error("Only administrators can add team members.");
   }
 
   const email = input.email.trim().toLowerCase();
   const fullName = input.full_name.trim();
+  const providedPassword = input.password?.trim() || "";
   if (!email.includes("@")) throw new Error("Enter a valid email address.");
+  if (providedPassword && providedPassword.length < 8) {
+    throw new Error("Password must be at least 8 characters.");
+  }
 
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
@@ -107,16 +112,23 @@ export async function createMember(
       }
     }
 
+    const password =
+      providedPassword || crypto.randomBytes(9).toString("base64url");
+    let generatedPassword: string | undefined = providedPassword
+      ? undefined
+      : password;
+
     let userId = existingProfile?.id;
     if (!userId) {
-      const { data: invited, error: inviteError } =
-        await admin.auth.admin.inviteUserByEmail(email, {
-          data: { full_name: fullName },
-          redirectTo: `${getAppUrl()}/auth/callback?next=/settings?setup=password`,
+      const { data: created, error: createError } =
+        await admin.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { full_name: fullName },
         });
 
-      if (inviteError) {
-        // Fallback: check if auth user already exists without a profile row.
+      if (createError) {
         const { data: listed } = await admin.auth.admin.listUsers({
           perPage: 200,
         });
@@ -124,11 +136,18 @@ export async function createMember(
           (u) => u.email?.toLowerCase() === email,
         );
         if (!existingAuth) {
-          throw new Error(inviteError.message);
+          throw new Error(createError.message);
         }
         userId = existingAuth.id;
+        if (providedPassword) {
+          await admin.auth.admin.updateUserById(userId, {
+            password: providedPassword,
+          });
+        } else {
+          generatedPassword = undefined;
+        }
       } else {
-        userId = invited.user.id;
+        userId = created.user.id;
       }
     }
 
@@ -165,7 +184,7 @@ export async function createMember(
       metadata: { email, role: input.role },
     });
 
-    return profile as Profile;
+    return { profile: profile as Profile, generatedPassword };
   }
 
   if (!isMockMode()) throw new Error("Database is not configured.");
@@ -200,7 +219,7 @@ export async function createMember(
       entity_id: profile.id,
       metadata: { email, role: input.role },
     });
-    return profile;
+    return { profile };
   });
 }
 

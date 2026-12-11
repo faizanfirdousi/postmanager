@@ -57,7 +57,7 @@ export function ActionForm({
       {children}
       <div
         className={cn(
-          "flex items-center gap-3",
+          "flex flex-wrap items-center gap-3",
           layout === "column" && "pt-0.5",
           submitRowClassName,
         )}
