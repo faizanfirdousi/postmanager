@@ -65,3 +65,18 @@ export const memberFormSchema = z.object({
 });
 
 export type MemberFormValues = z.infer<typeof memberFormSchema>;
+
+export const signupFormSchema = z.object({
+  full_name: z.string().trim().min(2, "Enter your full name.").max(120),
+  email: z
+    .string()
+    .trim()
+    .refine(
+      (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v),
+      "Enter a valid email address.",
+    ),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Keep the password under 128 characters."),
+});

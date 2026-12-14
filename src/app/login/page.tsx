@@ -1,15 +1,24 @@
-import { ArrowRight, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  KeyRound,
+  LogIn,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+} from "lucide-react";
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/app/action-form";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/form";
+import { Tabs } from "@/components/ui/tabs";
 import {
   emailLoginAction,
   passwordLoginAction,
   quickLoginAction,
   resetPasswordRequestAction,
+  signupAction,
 } from "@/lib/actions/auth";
 import { APP_NAME, ROLE_LABELS, ROLE_TONES } from "@/lib/constants";
 import { getSessionUser } from "@/lib/session";
@@ -36,6 +45,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
   const next = typeof params.next === "string" ? params.next : "/dashboard";
+  const defaultTab = params.tab === "signup" ? "signup" : "signin";
   const supabaseReady = isSupabaseConfigured();
   const mockMode = isMockMode();
 
@@ -101,7 +111,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </p>
       </aside>
 
-      {/* Sign-in panel */}
+      {/* Sign-in / Join panel */}
       <main className="flex items-center justify-center bg-background px-5 py-12">
         <div className="w-full max-w-md space-y-6">
           <div className="space-y-1 lg:hidden">
@@ -113,11 +123,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
           <div className="space-y-1">
             <h2 className="text-2xl font-extrabold tracking-tight">
-              Sign in
+              Welcome to {APP_NAME}
             </h2>
             <p className="text-sm text-muted-foreground">
               {supabaseReady
-                ? "Sign in with the credentials provided by your workspace admin."
+                ? "Sign in with your account or create a new one to join the workspace."
                 : mockMode
                   ? `${org?.name ?? "Workspace"} · local dev mode.`
                   : "Deployment setup required."}
@@ -131,68 +141,135 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           ) : null}
 
           {supabaseReady ? (
-            <div className="space-y-6">
-              <form action={passwordLoginAction} className="space-y-3">
-                <input type="hidden" name="next" value={next} />
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="email">Work email</Label>
-                  <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@acme.dev"
-                    required
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                  />
-                </div>
-                <Button type="submit" className="w-full" size="lg">
-                  Sign in
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </form>
+            <Tabs
+              defaultTab={defaultTab}
+              tabs={[
+                {
+                  key: "signin",
+                  label: "Sign in",
+                  icon: <LogIn className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-5 pt-1">
+                      <form action={passwordLoginAction} className="space-y-3">
+                        <input type="hidden" name="next" value={next} />
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor="email">Email</Label>
+                          <Input
+                            id="email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="you@example.com"
+                            required
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor="password">Password</Label>
+                          <Input
+                            id="password"
+                            name="password"
+                            type="password"
+                            autoComplete="current-password"
+                            required
+                          />
+                        </div>
+                        <Button type="submit" className="w-full" size="lg">
+                          Sign in
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </form>
 
-              <details className="rounded-xl border bg-card p-3.5 text-sm">
-                <summary className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
-                  <KeyRound className="h-3.5 w-3.5" />
-                  Forgot password or first-time setup?
-                </summary>
-                <div className="mt-3">
-                  <ActionForm
-                    action={resetPasswordRequestAction}
-                    submitLabel="Send reset link"
-                    submitVariant="outline"
-                    submitSize="sm"
-                    submitRowClassName="mt-0"
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="reset-email">Work email</Label>
-                      <Input
-                        id="reset-email"
-                        name="email"
-                        type="email"
-                        placeholder="you@acme.dev"
-                        required
-                      />
+                      <details className="rounded-xl border bg-card p-3.5 text-sm">
+                        <summary className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+                          <KeyRound className="h-3.5 w-3.5" />
+                          Forgot password?
+                        </summary>
+                        <div className="mt-3">
+                          <ActionForm
+                            action={resetPasswordRequestAction}
+                            submitLabel="Send reset link"
+                            submitVariant="outline"
+                            submitSize="sm"
+                            submitRowClassName="mt-0"
+                          >
+                            <div className="flex flex-col gap-1.5">
+                              <Label htmlFor="reset-email">Email</Label>
+                              <Input
+                                id="reset-email"
+                                name="email"
+                                type="email"
+                                placeholder="you@example.com"
+                                required
+                              />
+                            </div>
+                          </ActionForm>
+                        </div>
+                      </details>
                     </div>
-                  </ActionForm>
-                </div>
-              </details>
-
-              <p className="text-xs text-muted-foreground">
-                Public registration is disabled. Ask an administrator to invite
-                your account.
-              </p>
-            </div>
+                  ),
+                },
+                {
+                  key: "signup",
+                  label: "Create account",
+                  icon: <UserPlus className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-4 pt-1">
+                      <ActionForm
+                        action={signupAction}
+                        submitLabel="Create account & sign in"
+                        submitSize="lg"
+                        submitIcon={<UserPlus className="h-4 w-4" />}
+                        submitRowClassName="mt-1"
+                      >
+                        <input type="hidden" name="next" value={next} />
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor="signup-name">Full name</Label>
+                          <Input
+                            id="signup-name"
+                            name="full_name"
+                            type="text"
+                            autoComplete="name"
+                            placeholder="Your name"
+                            minLength={2}
+                            required
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor="signup-email">Email</Label>
+                          <Input
+                            id="signup-email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="you@example.com"
+                            required
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor="signup-password">Password</Label>
+                          <Input
+                            id="signup-password"
+                            name="password"
+                            type="password"
+                            autoComplete="new-password"
+                            placeholder="Minimum 8 characters"
+                            minLength={8}
+                            required
+                          />
+                        </div>
+                      </ActionForm>
+                      <p className="text-xs text-muted-foreground">
+                        New accounts join the workspace as{" "}
+                        <span className="font-medium text-foreground">
+                          Volunteers
+                        </span>
+                        . Workspace admins can update roles anytime under Team.
+                      </p>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           ) : mockMode ? (
             <>
               <form action={emailLoginAction} className="space-y-3">
@@ -203,7 +280,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                     name="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@acme.dev"
+                    placeholder="you@example.com"
                     required
                   />
                 </div>

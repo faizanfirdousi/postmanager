@@ -42,7 +42,7 @@ Community, event, and marketing teams often lose track of posts across spreadshe
 | UI | React 19, TypeScript, Tailwind CSS v4, `lucide-react` |
 | Validation | `react-hook-form` + `zod` |
 | Database & RLS | Supabase Postgres with Row Level Security |
-| Authentication | Supabase Auth (`@supabase/ssr`, invite-only / admin-provisioned) |
+| Authentication | Supabase Auth (`@supabase/ssr`, self-signup + admin-provisioned accounts) |
 | File Storage | Supabase Storage (private `post-assets` bucket) |
 | Hosting | Vercel |
 
